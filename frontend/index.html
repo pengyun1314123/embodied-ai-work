@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>具身智能 · 全流程实操平台</title>
+<style>
+:root{--bg:#080c11;--panel:#0e151e;--panel2:#121d28;--line:#203040;--text:#dbe6f0;
+--muted:#8fa3b8;--accent:#4cc9f0;--green:#5ee6a8;--orange:#ffb454;--pink:#ff5d8f;--purple:#b79cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;font-size:13px;line-height:1.6}
+.app{display:grid;grid-template-columns:250px 1fr;height:100vh;overflow:hidden}
+.side{background:#0b1118;border-right:1px solid var(--line);overflow-y:auto;padding:16px 10px;display:flex;flex-direction:column}
+.brand{padding:8px 10px 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.brand b{font-size:18px;color:#fff}.brand b span{color:var(--accent)}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.2px}
+.group{font-size:10px;color:var(--muted);letter-spacing:2px;margin:14px 10px 6px}
+.job{display:block;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--muted);
+padding:7px 9px;border-radius:7px;cursor:pointer;font-size:12px;line-height:1.35}
+.job:hover{background:#131f2b;color:var(--text)}
+.job.active{background:#122b3b;border-color:#285b75;color:#eaf8ff}
+.job .num{display:inline-block;width:22px;color:var(--accent);font-weight:700;font-size:10px}
+.side-foot{margin-top:auto;border-top:1px solid var(--line);padding:10px;font-size:10px;color:#5d7082}
+.main{display:flex;flex-direction:column;overflow:hidden}
+.top{height:54px;flex:0 0 54px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 22px;background:#0b1118}
+.top h1{font-size:14px;margin:0}
+.badge{font-size:10px;padding:2px 8px;border:1px solid #27506a;border-radius:99px;color:var(--accent)}
+.badge.ok{border-color:#2c6b50;color:var(--green)}.badge.bad{border-color:#7a3245;color:var(--pink)}
+.spacer{flex:1}
+.link{color:var(--accent);text-decoration:none;font-size:11px}
+.content{overflow-y:auto;padding:20px 24px 60px;max-width:1400px;width:100%;margin:0 auto}
+.head h2{margin:0 0 4px;font-size:21px}
+.head p{color:var(--muted);margin:0 0 16px;max-width:900px}
+.tags{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tag{font-size:10px;padding:2px 8px;border:1px solid #2d4358;border-radius:99px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:340px 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 12px;font-size:12px;color:var(--accent);letter-spacing:.6px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+input[type=number],input[type=text],select{width:100%;background:#0a1118;border:1px solid #26394b;color:var(--text);
+border-radius:7px;padding:8px 10px;font-size:12px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.help{font-size:10px;color:#6f8498;margin-top:3px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd8e4}
+.chk input{width:16px;height:16px;accent-color:var(--accent)}
+button.run{width:100%;background:linear-gradient(90deg,#0f6b89,#0e526b);border:1px solid #2b8cb0;color:#eafaff;
+padding:10px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:6px}
+button.run:hover{filter:brightness(1.15)}button.run:disabled{opacity:.45;cursor:wait}
+button.ghost{background:#13202c;border:1px solid #2a4054;color:var(--muted);border-radius:7px;padding:7px 11px;cursor:pointer;font-size:11px}
+button.ghost:hover{color:#fff;border-color:var(--accent)}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.progress{height:4px;background:#16232f;border-radius:99px;overflow:hidden;display:none}
+.progress div{height:100%;background:var(--accent);width:0;transition:width .2s}
+.summary{background:linear-gradient(90deg,#11283a,transparent);border-left:3px solid var(--accent);
+padding:10px 13px;border-radius:0 8px 8px 0;margin-bottom:14px;font-size:13px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tab{background:none;border:none;color:var(--muted);padding:7px 12px;cursor:pointer;font-size:11px;border-bottom:2px solid transparent}
+.tab.active{color:var(--accent);border-color:var(--accent)}
+.pane{display:none}.pane.on{display:block}
+table{border-collapse:collapse;width:100%;font-size:11.5px}
+th,td{border:1px solid #243446;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#152435;color:#bfe4f7;white-space:nowrap;position:sticky;top:0}
+tr:nth-child(even) td{background:#0e171f}
+.tscroll{max-height:430px;overflow:auto;border-radius:8px;border:1px solid #1d2d3b}
+pre{background:#080e14;border:1px solid #1e2d3b;border-radius:8px;padding:12px;font-size:11px;color:#a9d7ee;
+white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+.figcard{border:1px solid #1d2d3b;border-radius:8px;overflow:hidden;background:#0c141c}
+.figcard div{font-size:11px;color:var(--muted);padding:7px 10px;border-bottom:1px solid #1d2d3b}
+.figcard img{width:100%;display:block;cursor:zoom-in}
+a.file{display:block;padding:7px 10px;border:1px solid #223446;border-radius:7px;color:#bfe4f7;text-decoration:none;margin-bottom:6px;font-size:11px}
+a.file:hover{border-color:var(--accent)}
+.empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed #223446;border-radius:9px}
+.toast{position:fixed;right:20px;bottom:20px;background:#12283a;border:1px solid #2b6a8a;color:#dff4ff;
+padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
+@media(max-width:950px){.app{grid-template-columns:1fr}.side{display:none}.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+ <aside class="side">
+  <div class="brand"><b>◈ 具身智能 <span>实操台</span></b><small>EMBODIED AI · OPERATIONS LAB</small></div>
+  <div id="nav"></div>
+  <div class="side-foot">数据：data/raw · 产物：data/runs<br>后端：backend/ · 前端：frontend/</div>
+ </aside>
+ <div class="main">
+  <div class="top"><h1>全流程可执行工作项</h1><span class="badge" id="health">连接中…</span>
+   <span class="badge" id="dataVer">data —</span><div class="spacer"></div>
+   <a class="link" href="../具身智能算法工程师工作手册.html" target="_blank">查看理论手册 ↗</a></div>
+  <div class="content">
+   <div class="head"><h2 id="jTitle">正在加载…</h2><p id="jDesc"></p><div class="tags" id="jTags"></div></div>
+   <div class="cols">
+    <div>
+     <div class="card"><h3>参数配置</h3><div id="form"></div>
+      <button class="run" id="runBtn">▶ 执行该工作项</button>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="ghost" id="resetBtn">恢复默认</button>
+       <button class="ghost" id="allBtn">顺序运行全部</button></div>
+      <div class="progress" id="progress"><div></div></div>
+     </div>
+     <div class="card" style="margin-top:14px"><h3>说明</h3>
+      <div style="font-size:11px;color:#93a8bb">所有作业都在后端 Python 中真实计算，不是模拟展示。样例数据位于 <code>data/raw/</code>，每次运行会生成独立目录 <code>data/runs/&lt;run_id&gt;/</code>，内含参数、日志、图表、表格与产物文件。</div>
+     </div>
+    </div>
+    <div class="card">
+     <div class="toolbar"><span style="font-size:11px;color:var(--muted)" id="runInfo">尚未运行</span><div class="spacer"></div>
+      <button class="ghost" id="refreshBtn">刷新任务列表</button></div>
+     <div id="result"><div class="empty">选择工作项并点击「执行」查看结果</div></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var jobs=[],current=null,result=null,busy=false;
+var $=function(id){return document.getElementById(id)};
+function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none'},2600)}
+async function api(url,opt){var r=await fetch(url,opt);return await r.json()}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function buildNav(){
+  var nav=$('nav'),groups={};
+  jobs.forEach(function(j,i){(groups[j.group]=groups[j.group]||[]).push(j)});
+  nav.innerHTML='';
+  Object.keys(groups).forEach(function(g){
+    var c=document.createElement('div');c.className='group';c.textContent=g;nav.appendChild(c);
+    groups[g].forEach(function(j){
+      var b=document.createElement('button');b.className='job';b.dataset.id=j.id;
+      b.innerHTML='<span class="num">'+String(jobs.indexOf(j)+1).padStart(2,'0')+'</span>'+esc(j.title);
+      b.onclick=function(){select(j.id)};nav.appendChild(b);
+    })
+  })
+}
+function select(id){
+  if(busy)return;
+  current=jobs.find(function(j){return j.id===id});if(!current)return;
+  document.querySelectorAll('.job').forEach(function(b){b.classList.toggle('active',b.dataset.id===id)});
+  $('jTitle').textContent=current.title;$('jDesc').textContent=current.desc;
+  $('jTags').innerHTML=current.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>'}).join('');
+  var h='';
+  current.params.forEach(function(p,i){
+    h+='<div class="field"><label>'+esc(p.label)+'</label>';
+    if(p.type==='select'){
+      h+='<select data-i="'+i+'">'+p.options.map(function(o){
+        return '<option value="'+esc(o)+'"'+(o===p.default?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>';
+    }else if(p.type==='bool'){
+      h+='<label class="chk"><input type="checkbox" data-i="'+i+'"'+'><span>'+(p.default?'默认开启':'默认关闭')+'</span></label>';
+    }else if(p.type==='number'){
+      var st=p.step||1;
+      h+='<input type="number" data-i="'+i+'" value="'+p.default+'" min="'+(p.min==null?'':p.min)+'" max="'+(p.max==null?'':p.max)+'" step="'+st+'">';
+    }else{
+      h+='<input type="text" data-i="'+i+'" value="'+esc(p.default||'')+'">';
+    }
+    if(p.help)h+='<div class="help">'+esc(p.help)+'</div>';
+    h+='</div>';
+  });
+  $('form').innerHTML=h||'<div class="help">该作业无需参数</div>';
+  $('result').innerHTML='<div class="empty">点击「执行该工作项」运行 '+esc(current.title)+'</div>';
+  $('runInfo').textContent='尚未运行';result=null;
+}
+function collect(){
+  var p={};
+  current.params.forEach(function(spec,i){
+    var el=$('form').querySelector('[data-i="'+i+'"]');if(!el)return;
+    if(spec.type==='number')p[spec.name]=Number(el.value);
+    else if(spec.type==='bool')p[spec.name]=el.checked;
+    else p[spec.name]=el.value;
+  });
+  return p;
+}
+function render(res){
+  result=res;
+  if(!res.ok){
+    $('result').innerHTML='<div class="summary" style="border-color:#ff5d8f;background:#24151d">✗ '+esc(res.error)+'</div><pre>'+esc((res.logs||[]).join('\n'))+'</pre>';
+    $('runInfo').textContent='运行失败 · '+res.run_id;return;
+  }
+  $('runInfo').textContent='运行成功 · '+res.run_id;
+  var tabs=['summary','tables','figures','logs','files'],labels=['概览','表格 '+res.tables.length,'图表 '+res.figures.length,'日志','产物'];
+  var h='<div class="tabs">'+tabs.map(function(t,i){return '<button class="tab'+(i===0?' active':'')+'" data-tab="'+t+'">'+labels[i]+'</button>'}).join('')+'</div>';
+  h+='<div class="pane on" data-pane="summary"><div class="summary">✓ '+esc(res.summary)+'</div>'+
+     '<div style="font-size:11px;color:var(--muted)">Run ID：<code>'+esc(res.run_id)+'</code> · 完整结果：<a class="link" href="/api/file/'+res.run_id+'/result.json" target="_blank">result.json ↗</a></div></div>';
+  h+='<div class="pane" data-pane="tables">';
+  if(res.tables.length){
+    res.tables.forEach(function(t){
+      h+='<div style="margin-bottom:16px"><div style="font-size:11px;color:var(--accent);margin-bottom:6px">'+esc(t.title)+'</div><div class="tscroll"><table><thead><tr>'+
+        t.columns.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr></thead><tbody>'+
+        t.rows.map(function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>'}).join('')+'</tr>'}).join('')+
+        '</tbody></table></div></div>';
+    });
+  }else h+='<div class="empty">无表格输出</div>';
+  h+='</div>';
+  h+='<div class="pane" data-pane="figures"><div class="figs">';
+  res.figures.forEach(function(f){h+='<div class="figcard"><div>'+esc(f.title)+'</div><a href="'+f.url+'" target="_blank"><img src="'+f.url+'" alt=""></a></div>'});
+  h+='</div>'+(res.figures.length?'':'<div class="empty">无图表输出</div>')+'</div>';
+  h+='<div class="pane" data-pane="logs"><pre>'+esc(res.logs.join('\n'))+'</pre></div>';
+  h+='<div class="pane" data-pane="files">';
+  res.files.forEach(function(f){h+='<a class="file" href="'+f.url+'" target="_blank">📄 '+esc(f.label)+' · '+esc(f.name)+'</a>'});
+  h+='</div>';
+  $('result').innerHTML=h;
+  document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('active',x===b)});
+    document.querySelectorAll('.pane').forEach(function(x){x.classList.toggle('on',x.dataset.pane===b.dataset.tab)});
+  }});
+}
+async function runOne(jobId,params,silent){
+  var r=await api('/api/jobs/'+jobId+'/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params||{})});
+  if(!silent){render(r);if(r.ok)toast('执行完成：'+r.run_id)}return r;
+}
+$('runBtn').onclick=async function(){
+  if(!current||busy)return;busy=true;this.disabled=true;this.textContent='执行中…';
+  try{var res=await runOne(current.id,collect(),false);render(res)}catch(e){toast('请求失败：'+e)}
+  busy=false;this.disabled=false;this.textContent='▶ 执行该工作项';
+};
+$('resetBtn').onclick=function(){select(current.id);toast('参数已恢复默认')};
+$('allBtn').onclick=async function(){
+  if(busy)return;busy=true;var bar=$('progress');bar.style.display='block';var inner=bar.firstElementChild;
+  $('allBtn').disabled=true;
+  var ok=0;
+  for(var i=0;i<jobs.length;i++){
+    inner.style.width=((i+1)/jobs.length*100)+'%';
+    var r=await runOne(jobs[i].id,{},true);
+    if(r.ok)ok++;else console.warn(jobs[i].id,r.error);
+    $('runInfo').textContent='批量运行 '+(i+1)+'/'+jobs.length+' · 成功 '+ok;
+    await new Promise(function(res){setTimeout(res,20)});
+  }
+  bar.style.display='none';inner.style.width='0';busy=false;$('allBtn').disabled=false;
+  toast('批量完成：'+ok+'/'+jobs.length+' 个作业成功');
+};
+$('refreshBtn').onclick=function(){init()};
+async function init(){
+  var d=await api('/api/jobs');
+  if(!d.ok){toast('后端未就绪');return}
+  jobs=d.jobs;buildNav();$('dataVer').textContent='data v'+d.data_version;
+  if(!current)select(jobs[0].id);else select(current.id);
+}
+(async function(){
+  try{var h=await api('/api/health');$('health').textContent='● 已连接 · '+h.jobs+' 项工作';$('health').className='badge ok'}
+  catch(e){$('health').textContent='● 连接失败';$('health').className='badge bad'}
+  await init();
+})();
+</script>
+</body>
+</html>
