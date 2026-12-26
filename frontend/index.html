@@ -72,8 +72,29 @@ white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
 a.file{display:block;padding:7px 10px;border:1px solid #223446;border-radius:7px;color:#bfe4f7;text-decoration:none;margin-bottom:6px;font-size:11px}
 a.file:hover{border-color:var(--accent)}
 .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed #223446;border-radius:9px}
+.jobdoc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:16px}
+.jobdoc .jdhead{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.jobdoc .jdhead h3{margin:0;font-size:12px;color:var(--accent);letter-spacing:.6px}
+.jobdoc .jdsub{font-size:10px;color:var(--muted)}
+.jobdoc .jdbody{display:grid;grid-template-columns:minmax(250px,.9fr) 1.5fr;gap:12px 18px;margin-top:12px}
+.jobdoc.collapsed .jdbody{display:none}
+.jobdoc .jdbody>.jdsec{margin-bottom:2px}
+.jdfull{grid-column:1/-1}
+.jdlabel{font-size:10px;color:var(--accent);letter-spacing:1px;margin-bottom:7px;font-weight:600}
+.jdfocus{list-style:none;margin:0;padding:0}
+.jdfocus li{position:relative;padding-left:16px;margin-bottom:6px;font-size:11.5px;color:#c9d8e6;line-height:1.55}
+.jdfocus li:before{content:"";position:absolute;left:3px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--green)}
+.jdflow{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.jdnode{background:#13222f;border:1px solid #294257;border-radius:6px;padding:4px 8px;font-size:11px;color:#d5e9f7}
+.jdarrow{color:var(--accent);font-size:12px}
+.jdformula{background:#0a1118;border:1px solid #22364a;border-left:3px solid var(--purple);border-radius:6px;padding:7px 10px;margin-bottom:6px}
+.jdformula .fname{font-size:10px;color:#9ab2c8;margin-bottom:3px}
+.jdformula .fexpr{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#e3f1ff;white-space:pre-wrap;word-break:break-word}
+.jdprinciple{font-size:11.5px;color:#c9d8e6;line-height:1.65;background:#0d1720;border:1px solid #1d2f40;border-radius:8px;padding:10px 12px}
+.jdcommon{margin-top:12px;padding-top:10px;border-top:1px dashed #24384a;font-size:10.5px;color:#7f95aa}
 .toast{position:fixed;right:20px;bottom:20px;background:#12283a;border:1px solid #2b6a8a;color:#dff4ff;
 padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
+@media(max-width:1100px){.jobdoc .jdbody{grid-template-columns:1fr}}
 @media(max-width:950px){.app{grid-template-columns:1fr}.side{display:none}.cols{grid-template-columns:1fr}}
 </style>
 </head>
@@ -90,6 +111,7 @@ padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
    <a class="link" href="../具身智能算法工程师工作手册.html" target="_blank">查看理论手册 ↗</a></div>
   <div class="content">
    <div class="head"><h2 id="jTitle">正在加载…</h2><p id="jDesc"></p><div class="tags" id="jTags"></div></div>
+   <div class="jobdoc" id="jobDoc"></div>
    <div class="cols">
     <div>
      <div class="card"><h3>参数配置</h3><div id="form"></div>
@@ -97,9 +119,6 @@ padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
       <div style="margin-top:8px;display:flex;gap:6px"><button class="ghost" id="resetBtn">恢复默认</button>
        <button class="ghost" id="allBtn">顺序运行全部</button></div>
       <div class="progress" id="progress"><div></div></div>
-     </div>
-     <div class="card" style="margin-top:14px"><h3>说明</h3>
-      <div style="font-size:11px;color:#93a8bb">所有作业都在后端 Python 中真实计算，不是模拟展示。样例数据位于 <code>data/raw/</code>，每次运行会生成独立目录 <code>data/runs/&lt;run_id&gt;/</code>，内含参数、日志、图表、表格与产物文件。</div>
      </div>
     </div>
     <div class="card">
@@ -114,6 +133,7 @@ padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
 <div class="toast" id="toast"></div>
 <script>
 var jobs=[],current=null,result=null,busy=false;
+var COMMON_DOC='<div class="jdcommon">所有作业都在后端 Python 中真实计算，不是模拟展示。样例数据位于 <code>data/raw/</code>，每次运行会生成独立目录 <code>data/runs/&lt;run_id&gt;/</code>，内含参数、日志、图表、表格与产物文件。</div>';
 var $=function(id){return document.getElementById(id)};
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none'},2600)}
 async function api(url,opt){var r=await fetch(url,opt);return await r.json()}
@@ -131,12 +151,32 @@ function buildNav(){
     })
   })
 }
+function renderDoc(j){
+  var d=j.doc||{},box=$('jobDoc');
+  if(!d.focus&&!d.formulas&&!d.principle){box.style.display='none';return}
+  box.style.display='';box.className='jobdoc';
+  var h='<div class="jdhead" id="jdToggle"><h3>本环节说明</h3>'+
+    '<span class="jdsub">关注点 · 核心计算图 · 核心公式 · 原理</span><div class="spacer"></div>'+
+    '<span class="jdsub" id="jdArrow">收起 ▲</span></div><div class="jdbody">';
+  h+='<div class="jdsec"><div class="jdlabel">本环节要关注的点</div><ul class="jdfocus">'+
+    (d.focus||[]).map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>';
+  h+='<div><div class="jdsec"><div class="jdlabel">核心计算图</div><div class="jdflow">'+
+    (d.graph||[]).map(function(n,i){return (i?'<span class="jdarrow">→</span>':'')+'<span class="jdnode">'+esc(n)+'</span>'}).join('')+
+    '</div></div><div class="jdsec"><div class="jdlabel">核心公式</div>'+
+    (d.formulas||[]).map(function(f){return '<div class="jdformula"><div class="fname">'+esc(f.name)+'</div>'+
+      '<div class="fexpr">'+esc(f.expr)+'</div></div>'}).join('')+'</div></div>';
+  h+='<div class="jdsec jdfull"><div class="jdlabel">原理说明</div><div class="jdprinciple">'+esc(d.principle||'')+'</div></div>';
+  h+='</div>'+COMMON_DOC;
+  box.innerHTML=h;
+  $('jdToggle').onclick=function(){var c=box.classList.toggle('collapsed');$('jdArrow').textContent=c?'展开 ▼':'收起 ▲'};
+}
 function select(id){
   if(busy)return;
   current=jobs.find(function(j){return j.id===id});if(!current)return;
   document.querySelectorAll('.job').forEach(function(b){b.classList.toggle('active',b.dataset.id===id)});
   $('jTitle').textContent=current.title;$('jDesc').textContent=current.desc;
   $('jTags').innerHTML=current.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>'}).join('');
+  renderDoc(current);
   var h='';
   current.params.forEach(function(p,i){
     h+='<div class="field"><label>'+esc(p.label)+'</label>';

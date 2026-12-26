@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
+from job_docs import JOB_DOCS
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 RAW = DATA / "raw"
@@ -77,10 +79,19 @@ class Job:
         return {
             "id": self.id, "group": self.group, "title": self.title,
             "desc": self.desc, "params": self.params, "tags": self.tags,
+            "doc": JOB_DOCS.get(self.id, {}),
         }
 
 
 REGISTRY: "OrderedDict[str, Job]" = OrderedDict()
+
+
+def check_docs():
+    """核对说明元数据与已注册作业是否一一对应，返回 (缺失作业ID, 多余说明ID)。"""
+    missing = [jid for jid in REGISTRY if jid not in JOB_DOCS
+               or not all(JOB_DOCS[jid].get(k) for k in ("focus", "graph", "formulas", "principle"))]
+    extra = [jid for jid in JOB_DOCS if jid not in REGISTRY]
+    return missing, extra
 
 
 def register(job_id, group, title, desc, params=None, tags=None):

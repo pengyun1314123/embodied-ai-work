@@ -31,7 +31,8 @@ cd /Users/apple/Desktop/gh_work/embodied-ai-work
 ```
 frontend/index.html     操作台单页：作业导航、动态参数表单、结果表格/图表/日志/产物
 backend/app.py          Flask API：/api/jobs、/api/jobs/<id>/run、/api/file/...
-backend/core.py         作业注册表、运行上下文、暗色图表样式
+backend/core.py         作业注册表、运行上下文、暗色图表样式、说明字段合并与一致性校验
+backend/job_docs.py     24 个作业的本环节说明（关注点/核心计算图/核心公式/原理说明）
 backend/data_gen.py     样例数据生成（幂等，v1，seed=2026）
 backend/jobs_data.py    数据线作业
 backend/jobs_train.py   模型线作业
@@ -56,7 +57,13 @@ data/runs/<run_id>/     每次运行的参数、日志、表格、图表、check
 
 操作台支持：单作业参数配置与执行、按注册表顺序运行全部作业（当前 24 项，数量由后端动态返回）、结果分栏（概览/表格/图表/日志/产物）、产物文件查看与下载链接。每次运行独立目录，便于回滚与审计。
 
-**状态**：已实现并验证（2026-12-21）。24 项作业在进程中全部执行成功；HTTP API 与前端页面经冒烟测试无错误。本环境是教学/演示用小规模实现，不接入真实机器人与真实大模型权重。
+### 每个作业的本环节说明（2026-12-26 新增）
+
+- 选中任一作业后，顶部展示该作业专属的「本环节说明」卡片（可折叠），包含四部分：**本环节要关注的点**、**核心计算图**、**核心公式**、**原理说明**；卡片底部保留通用说明（后端 Python 真实计算、`data/raw/`、`data/runs/<run_id>/`）。
+- 说明内容以结构化元数据集中定义在 `backend/job_docs.py`，按作业 ID 与 `backend/jobs_*.py` 的真实实现一一对应；`core.Job.schema()` 将其作为 `doc` 字段合并进 `/api/jobs`，前端动态渲染，不硬编码任何作业文案。
+- 启动时 `core.check_docs()` 校验 24 个作业是否都有完整的 `focus / graph / formulas / principle`，缺失会在 stderr 打印警告；`/api/health` 返回 `docs` 与 `docs_complete` 供核对。**新增或修改作业时须同步更新 `backend/job_docs.py` 与本 README。**
+
+**状态**：已实现并验证（2026-12-21，2026-12-26 增补逐作业说明）。24 项作业在进程中全部执行成功；HTTP API 与前端页面经冒烟测试无错误。本环境是教学/演示用小规模实现，不接入真实机器人与真实大模型权重；`benchmark_compare` 以论文典型成功率为参数做真实二项抽样统计，不运行真实仿真器（已在对应环节原理说明中标明）。
 
 ### 文档与实现一致性核对
 
@@ -65,8 +72,10 @@ data/runs/<run_id>/     每次运行的参数、日志、表格、图表、check
 
 ```bash
 curl -s http://127.0.0.1:8000/api/jobs | python3 -c \
-  'import json,sys;d=json.load(sys.stdin);print(len(d["jobs"]),d["groups"])'
-# 期望：24 ['数据与标注', '模型与训练', '推理与部署', '仿真与评测', '工程闭环']
+  'import json,sys;d=json.load(sys.stdin);print(len(d["jobs"]),d["groups"],sum(1 for j in d["jobs"] if j.get("doc")))'
+# 期望：24 ['数据与标注', '模型与训练', '推理与部署', '仿真与评测', '工程闭环'] 24
+curl -s http://127.0.0.1:8000/api/health
+# 期望：docs_complete = true，docs = jobs = 24
 ```
 
 - 作业 ID、分组、标题均由 `backend/core.py` 的 `REGISTRY` 定义，前端导航与批量运行直接从 `/api/jobs` 读取，不硬编码；增删作业后前端自动同步，只需同步更新上表与数量。

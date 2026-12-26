@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import traceback
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory, redirect
 
 import core
-from core import REGISTRY, RUNS, Context, err
+from core import REGISTRY, RUNS, Context, check_docs, err
 from data_gen import ensure_sample_data, list_datasets
 
 # 导入作业模块以注册全部工作项
@@ -20,6 +21,11 @@ import jobs_data   # noqa: F401
 import jobs_train  # noqa: F401
 import jobs_deploy # noqa: F401
 import jobs_sim    # noqa: F401
+
+# 文档与实现一致性校验：每个作业都必须有完整的本环节说明
+_MISSING_DOCS, _EXTRA_DOCS = check_docs()
+if _MISSING_DOCS or _EXTRA_DOCS:
+    print(f"警告：作业说明与注册表不一致 缺失={_MISSING_DOCS} 多余={_EXTRA_DOCS}", file=sys.stderr)
 
 ROOT = core.ROOT
 app = Flask(__name__, static_folder=None)
@@ -45,7 +51,8 @@ def frontend(filename):
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "service": "embodied-ops", "jobs": len(REGISTRY)})
+    return jsonify({"ok": True, "service": "embodied-ops", "jobs": len(REGISTRY),
+                    "docs": len(REGISTRY) - len(_MISSING_DOCS), "docs_complete": not _MISSING_DOCS})
 
 
 @app.get("/api/jobs")
