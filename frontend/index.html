@@ -72,6 +72,11 @@ white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
 a.file{display:block;padding:7px 10px;border:1px solid #223446;border-radius:7px;color:#bfe4f7;text-decoration:none;margin-bottom:6px;font-size:11px}
 a.file:hover{border-color:var(--accent)}
 .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed #223446;border-radius:9px}
+.modebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#0c1620;border:1px solid #22364a;border-radius:9px;padding:7px 11px;margin-bottom:14px;font-size:11px}
+.modebar .modetip{color:var(--muted)}
+.modebar input[type=text]{width:260px;padding:5px 8px;font-size:11px}
+.modebar .spacer{flex:1}
+.badge.snap{border-color:#6b5327;color:var(--orange)}
 .jobdoc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:16px}
 .jobdoc .jdhead{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
 .jobdoc .jdhead h3{margin:0;font-size:12px;color:var(--accent);letter-spacing:.6px}
@@ -110,6 +115,13 @@ padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
    <span class="badge" id="dataVer">data —</span><div class="spacer"></div>
    <a class="link" href="../具身智能算法工程师工作手册.html" target="_blank">查看理论手册 ↗</a></div>
   <div class="content">
+   <div class="modebar" id="modeBar">
+    <span class="badge" id="modeBadge">实时计算</span>
+    <span class="modetip" id="modeTip">本地后端 · 改参数后真实重算</span>
+    <div class="spacer"></div>
+    <span id="backendBox" style="display:none"><input type="text" id="backendInput" placeholder="后端地址，如 https://xxx.onrender.com"><button class="ghost" id="applyBackendBtn">连接</button></span>
+    <button class="ghost" id="modeToggleBtn">连接实时后端</button>
+   </div>
    <div class="head"><h2 id="jTitle">正在加载…</h2><p id="jDesc"></p><div class="tags" id="jTags"></div></div>
    <div class="jobdoc" id="jobDoc"></div>
    <div class="cols">
@@ -132,11 +144,39 @@ padding:10px 14px;border-radius:8px;font-size:12px;display:none;z-index:20}
 </div>
 <div class="toast" id="toast"></div>
 <script>
+var STATIC=!!window.EMBODIED_STATIC;
+var MODE=STATIC?'snapshot':'live';
+var API_BASE=localStorage.getItem('embodied_api_base')||'';
+var SITE=null,snapToken=0;
 var jobs=[],current=null,result=null,busy=false;
 var COMMON_DOC='<div class="jdcommon">所有作业都在后端 Python 中真实计算，不是模拟展示。样例数据位于 <code>data/raw/</code>，每次运行会生成独立目录 <code>data/runs/&lt;run_id&gt;/</code>，内含参数、日志、图表、表格与产物文件。</div>';
 var $=function(id){return document.getElementById(id)};
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(function(){t.style.display='none'},2600)}
-async function api(url,opt){var r=await fetch(url,opt);return await r.json()}
+async function api(url,opt){
+  var full=(/^https?:\/\//.test(url))?url:(MODE==='live'?API_BASE+url:url);
+  var r=await fetch(full,opt);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+function fileUrl(u){
+  if(!u)return '';
+  if(/^https?:\/\//.test(u))return u;
+  return MODE==='live'?(API_BASE+u):u;
+}
+function syncModeUI(){
+  var snap=MODE==='snapshot';
+  $('modeBadge').textContent=snap?'静态快照':'实时计算';
+  $('modeBadge').className='badge '+(snap?'snap':'ok');
+  $('modeTip').textContent=snap
+    ? 'GitHub Pages 预计算快照 · 由后端 Python 真实计算生成，参数以默认配置为准'
+    : (API_BASE?'已连接 '+API_BASE+' · 改参数后后端真实重算':'本地后端 · 改参数后真实重算');
+  $('backendBox').style.display=snap?'none':'';
+  $('backendInput').value=API_BASE;
+  $('modeToggleBtn').textContent=snap?'连接实时后端':'查看预计算快照';
+  $('runBtn').textContent=snap?'▶ 查看预计算快照':'▶ 执行该工作项';
+  $('allBtn').style.display=snap?'none':'';
+  $('refreshBtn').textContent=snap?'刷新快照':'刷新任务列表';
+}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function buildNav(){
   var nav=$('nav'),groups={};
@@ -195,8 +235,21 @@ function select(id){
     h+='</div>';
   });
   $('form').innerHTML=h||'<div class="help">该作业无需参数</div>';
-  $('result').innerHTML='<div class="empty">点击「执行该工作项」运行 '+esc(current.title)+'</div>';
-  $('runInfo').textContent='尚未运行';result=null;
+  result=null;
+  var token=++snapToken;
+  if(MODE==='snapshot'){
+    $('result').innerHTML='<div class="empty">正在加载预计算快照…</div>';
+    $('runInfo').textContent='读取快照…';
+    var path=SITE&&SITE.results&&SITE.results[current.id];
+    if(!path){$('result').innerHTML='<div class="empty">该作业暂无预计算快照</div>';$('runInfo').textContent='无快照';return}
+    api(path).then(function(r){
+      if(token!==snapToken||!current||current.id!==id)return;
+      render(r,'快照 · '+(r.run_id||''));
+    }).catch(function(e){if(token===snapToken)$('result').innerHTML='<div class="empty">快照加载失败：'+esc(e)+'</div>'});
+  }else{
+    $('result').innerHTML='<div class="empty">点击「执行该工作项」运行 '+esc(current.title)+'</div>';
+    $('runInfo').textContent='尚未运行';
+  }
 }
 function collect(){
   var p={};
@@ -208,17 +261,17 @@ function collect(){
   });
   return p;
 }
-function render(res){
+function render(res,prefix){
   result=res;
   if(!res.ok){
     $('result').innerHTML='<div class="summary" style="border-color:#ff5d8f;background:#24151d">✗ '+esc(res.error)+'</div><pre>'+esc((res.logs||[]).join('\n'))+'</pre>';
-    $('runInfo').textContent='运行失败 · '+res.run_id;return;
+    $('runInfo').textContent=(prefix||'运行失败')+' · '+res.run_id;return;
   }
-  $('runInfo').textContent='运行成功 · '+res.run_id;
+  $('runInfo').textContent=(prefix||'运行成功')+' · '+res.run_id;
   var tabs=['summary','tables','figures','logs','files'],labels=['概览','表格 '+res.tables.length,'图表 '+res.figures.length,'日志','产物'];
   var h='<div class="tabs">'+tabs.map(function(t,i){return '<button class="tab'+(i===0?' active':'')+'" data-tab="'+t+'">'+labels[i]+'</button>'}).join('')+'</div>';
   h+='<div class="pane on" data-pane="summary"><div class="summary">✓ '+esc(res.summary)+'</div>'+
-     '<div style="font-size:11px;color:var(--muted)">Run ID：<code>'+esc(res.run_id)+'</code> · 完整结果：<a class="link" href="/api/file/'+res.run_id+'/result.json" target="_blank">result.json ↗</a></div></div>';
+     '<div style="font-size:11px;color:var(--muted)">Run ID：<code>'+esc(res.run_id)+'</code> · 完整结果：<a class="link" href="'+esc(fileUrl(res.result_url||('/api/file/'+res.run_id+'/result.json')))+'" target="_blank">result.json ↗</a></div></div>';
   h+='<div class="pane" data-pane="tables">';
   if(res.tables.length){
     res.tables.forEach(function(t){
@@ -230,11 +283,11 @@ function render(res){
   }else h+='<div class="empty">无表格输出</div>';
   h+='</div>';
   h+='<div class="pane" data-pane="figures"><div class="figs">';
-  res.figures.forEach(function(f){h+='<div class="figcard"><div>'+esc(f.title)+'</div><a href="'+f.url+'" target="_blank"><img src="'+f.url+'" alt=""></a></div>'});
+  res.figures.forEach(function(f){var u=esc(fileUrl(f.url));h+='<div class="figcard"><div>'+esc(f.title)+'</div><a href="'+u+'" target="_blank"><img src="'+u+'" alt=""></a></div>'});
   h+='</div>'+(res.figures.length?'':'<div class="empty">无图表输出</div>')+'</div>';
   h+='<div class="pane" data-pane="logs"><pre>'+esc(res.logs.join('\n'))+'</pre></div>';
   h+='<div class="pane" data-pane="files">';
-  res.files.forEach(function(f){h+='<a class="file" href="'+f.url+'" target="_blank">📄 '+esc(f.label)+' · '+esc(f.name)+'</a>'});
+  res.files.forEach(function(f){h+='<a class="file" href="'+esc(fileUrl(f.url))+'" target="_blank">📄 '+esc(f.label)+' · '+esc(f.name)+'</a>'});
   h+='</div>';
   $('result').innerHTML=h;
   document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){
@@ -247,11 +300,45 @@ async function runOne(jobId,params,silent){
   if(!silent){render(r);if(r.ok)toast('执行完成：'+r.run_id)}return r;
 }
 $('runBtn').onclick=async function(){
-  if(!current||busy)return;busy=true;this.disabled=true;this.textContent='执行中…';
+  if(!current||busy)return;
+  if(MODE==='snapshot'){
+    toast('当前为预计算快照；请点上方「连接实时后端」后可改参数重算');
+    return;
+  }
+  busy=true;this.disabled=true;this.textContent='执行中…';
   try{var res=await runOne(current.id,collect(),false);render(res)}catch(e){toast('请求失败：'+e)}
   busy=false;this.disabled=false;this.textContent='▶ 执行该工作项';
 };
 $('resetBtn').onclick=function(){select(current.id);toast('参数已恢复默认')};
+$('modeToggleBtn').onclick=function(){
+  var box=$('backendBox');
+  if(box.style.display==='none'){
+    box.style.display='';$('backendInput').focus();
+    toast('填写后端地址并点「连接」，即可切换到实时计算');
+  }else{
+    if(MODE==='live'&&STATIC){
+      MODE='snapshot';API_BASE='';localStorage.removeItem('embodied_api_base');
+      syncModeUI();jobs=[];current=null;init();toast('已切回预计算快照');
+    }else box.style.display='none';
+  }
+};
+$('applyBackendBtn').onclick=async function(){
+  var base=($('backendInput').value||'').trim().replace(/\/+$/,'');
+  if(!base){toast('请填写后端地址');return}
+  var prevBase=API_BASE,prevMode=MODE;
+  API_BASE=base;MODE='live';
+  try{
+    var h=await api('/api/health');
+    if(!h.ok)throw new Error('health 异常');
+    localStorage.setItem('embodied_api_base',base);
+    syncModeUI();jobs=[];current=null;
+    await init();
+    toast('已连接实时后端：'+h.jobs+' 项工作');
+  }catch(e){
+    API_BASE=prevBase;MODE=prevMode;syncModeUI();
+    toast('连接失败：'+e+'（检查地址/HTTPS/CORS）');
+  }
+};
 $('allBtn').onclick=async function(){
   if(busy)return;busy=true;var bar=$('progress');bar.style.display='block';var inner=bar.firstElementChild;
   $('allBtn').disabled=true;
@@ -268,15 +355,27 @@ $('allBtn').onclick=async function(){
 };
 $('refreshBtn').onclick=function(){init()};
 async function init(){
+  if(MODE==='snapshot'){
+    var s=await api('site.json');
+    if(!s.ok)throw new Error('site.json 无效');
+    SITE=s;jobs=s.jobs;buildNav();$('dataVer').textContent='data v'+s.data_version;
+    $('health').textContent='● 静态快照 · '+jobs.length+' 项工作';$('health').className='badge ok';
+    if(!current)select(jobs[0].id);else select(current.id);
+    return;
+  }
   var d=await api('/api/jobs');
   if(!d.ok){toast('后端未就绪');return}
   jobs=d.jobs;buildNav();$('dataVer').textContent='data v'+d.data_version;
   if(!current)select(jobs[0].id);else select(current.id);
 }
 (async function(){
-  try{var h=await api('/api/health');$('health').textContent='● 已连接 · '+h.jobs+' 项工作';$('health').className='badge ok'}
-  catch(e){$('health').textContent='● 连接失败';$('health').className='badge bad'}
-  await init();
+  syncModeUI();
+  if(MODE==='live'&&API_BASE){
+    try{var h=await api('/api/health');$('health').textContent='● 已连接 · '+h.jobs+' 项工作';$('health').className='badge ok'}
+    catch(e){$('health').textContent='● 后端不可达';$('health').className='badge bad';$('backendBox').style.display='';$('backendInput').focus();toast('已保存的后端不可达，请重新填写地址')}
+  }
+  try{await init()}
+  catch(e){$('health').textContent='● 加载失败';$('health').className='badge bad';toast('加载失败：'+e)}
 })();
 </script>
 </body>

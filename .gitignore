@@ -232,6 +232,10 @@ __marimo__/
 # 如需刻意提交某个数据集，使用 git add -f data/raw/<name> 显式覆盖。
 data/
 
+# GitHub Pages 静态站点由 backend/export_static.py 现场生成并交给 Actions 发布，
+# 本地也可随时重建，故不入库。
+docs/
+
 # WorkBuddy 工作区内部记忆与会话状态（非交付物）
 .workbuddy/
 
